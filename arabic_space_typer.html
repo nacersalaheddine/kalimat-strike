@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>حرب الكلمات الفضائية | Arabic Space Typer</title>
+  <!-- Google Fonts: Cairo for crisp Arabic typography & Orbitron for sci-fi metrics -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Orbitron:wght@600;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-deep: #04060f;
+      --cyan-glow: #38bdf8;
+      --gold-glow: #fbbf24;
+      --crimson-glow: #f43f5e;
+      --purple-glow: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      font-family: 'Cairo', sans-serif;
+      color: #f8fafc;
+      touch-action: manipulation;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .font-orbitron {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    /* Glassmorphism sci-fi HUD panels */
+    .hud-glass {
+      background: rgba(10, 15, 32, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(56, 189, 248, 0.06);
+    }
+
+    .neon-text-cyan {
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.75), 0 0 28px rgba(56, 189, 248, 0.4);
+    }
+
+    .neon-text-gold {
+      text-shadow: 0 0 12px rgba(251, 191, 36, 0.8), 0 0 24px rgba(251, 191, 36, 0.45);
+    }
+
+    .btn-cyber {
+      background: linear-gradient(135deg, #0284c7 0%, #2563eb 50%, #4f46e5 100%);
+      border: 1px solid rgba(125, 211, 252, 0.5);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .btn-cyber:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .btn-cyber:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .diff-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: #38bdf8;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+      color: #ffffff;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); }
+    }
+
+    .emp-ready {
+      animation: pulseRing 1.4s infinite;
+      border-color: #38bdf8 !important;
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .shake-error {
+      animation: shakeError 0.22s ease-in-out;
+      border-color: #f43f5e !important;
+    }
+
+    /* Virtual Arabic Keyboard for touch devices / accessibility */
+    .vk-key {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 0.5rem;
+      color: #f1f5f9;
+      font-weight: 700;
+      transition: all 0.08s ease;
+    }
+    .vk-key:active, .vk-key.highlight-key {
+      background: rgba(56, 189, 248, 0.35);
+      border-color: #38bdf8;
+      transform: scale(0.95);
+    }
+    .vk-key.next-hint {
+      border-color: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+    }
+  </style>
+</head>
+<body>
+  <!-- Main Interactive Space Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Hidden input to support mobile soft keyboards seamlessly if tapped -->
+  <input
+    id="mobileInput"
+    type="text"
+    inputmode="text"
+    lang="ar"
+    autocomplete="off"
+    autocorrect="off"
+    autocapitalize="off"
+    spellcheck="false"
+    aria-label="لوحة المفاتيح العربية"
+    class="fixed opacity-0 pointer-events-none -top-20 left-0 w-1 h-1"
+  />
+
+  <!-- Top Tactical HUD -->
+  <header id="hudTop" class="fixed top-0 inset-x-0 z-20 p-3 sm:p-4 pointer-events-none hidden">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+      <!-- Right Side (RTL start): Score, Wave & Combo -->
+      <div class="hud-glass rounded-2xl px-3.5 py-2 flex items-center gap-4 sm:gap-6 pointer-events-auto">
+        <div>
+          <div class="text-[11px] text-sky-300/80 font-semibold">النقاط</div>
+          <div id="hudScore" class="font-orbitron text-lg sm:text-2xl font-extrabold text-white neon-text-cyan">0</div>
+        </div>
+        <div class="h-8 w-px bg-sky-500/20"></div>
+        <div>
+          <div class="text-[11px] text-amber-300/80 font-semibold">الموجة</div>
+          <div id="hudWave" class="font-orbitron text-lg sm:text-2xl font-extrabold text-amber-400 neon-text-gold">1</div>
+        </div>
+        <div class="h-8 w-px bg-sky-500/20"></div>
+        <div>
+          <div class="text-[11px] text-emerald-300/80 font-semibold">التتابع</div>
+          <div id="hudCombo" class="font-orbitron text-base sm:text-xl font-bold text-emerald-400">x1</div>
+        </div>
+      </div>
+
+      <!-- Center: Next Character & Target Lock Helper -->
+      <div id="targetHelperBox" class="hud-glass rounded-2xl px-4 py-1.5 flex items-center gap-3 pointer-events-auto transition-all">
+        <div class="text-right">
+          <div class="text-[10px] sm:text-xs text-slate-300">الحرف المطلوب</div>
+          <div id="hudTargetWord" class="text-xs sm:text-sm font-bold text-sky-300 truncate max-w-[130px] sm:max-w-[180px]">بانتظار الهدف...</div>
+        </div>
+        <div id="hudNextChar" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-900/90 border border-amber-400/60 flex items-center justify-center text-xl sm:text-2xl font-black text-amber-300 shadow-inner">
+          ؟
+        </div>
+        <button
+          id="btnUnlockTarget"
+          title="إلغاء القفل (Esc)"
+          class="hidden text-xs px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 transition"
+        >
+          إلغاء القفل
+        </button>
+      </div>
+
+      <!-- Left Side (RTL end): WPM, Accuracy, EMP & Controls -->
+      <div class="hud-glass rounded-2xl px-3.5 py-2 flex items-center gap-3 sm:gap-4 pointer-events-auto">
+        <div class="hidden md:block text-center">
+          <div class="text-[11px] text-slate-300">السرعة</div>
+          <div class="font-orbitron text-base font-bold text-sky-300"><span id="hudWpm">0</span> <span class="text-[10px]">WPM</span></div>
+        </div>
+        <div class="hidden md:block h-8 w-px bg-sky-500/20"></div>
+        <div class="hidden sm:block text-center">
+          <div class="text-[11px] text-slate-300">الدقة</div>
+          <div id="hudAcc" class="font-orbitron text-base font-bold text-emerald-300">100%</div>
+        </div>
+        <div class="hidden sm:block h-8 w-px bg-sky-500/20"></div>
+
+        <!-- EMP Nova Button -->
+        <button
+          id="btnEmp"
+          disabled
+          title="نبضة كهرومغناطيسية EMP (Space)"
+          class="relative overflow-hidden rounded-xl px-3 py-1.5 bg-slate-900/90 border border-slate-600/60 text-xs font-bold text-slate-300 flex items-center gap-1.5 transition disabled:opacity-60"
+        >
+          <span id="empFillBar" class="absolute inset-y-0 right-0 bg-sky-500/30 transition-all duration-200" style="width: 0%"></span>
+          <span class="relative z-10 text-sky-300">⚡ EMP</span>
+          <span id="hudEmpPct" class="relative z-10 font-orbitron text-[11px]">0%</span>
+        </button>
+
+        <!-- Virtual Keyboard Toggle -->
+        <button
+          id="btnToggleKeyboard"
+          title="إظهار/إخفاء لوحة المفاتيح الافتراضية"
+          class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-sky-400/25 text-sky-300 transition"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2zm3 4h.01M11 10h.01M15 10h.01M19 10h.01M7 14h10" />
+          </svg>
+        </button>
+
+        <!-- Mute / Unmute Button -->
+        <button
+          id="btnMute"
+          title="كتم / تشغيل الصوت"
+          class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-sky-400/25 text-sky-300 transition"
+        >
+          <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="iconSoundOff" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+
+        <!-- Pause Button -->
+        <button
+          id="btnPause"
+          title="إيقاف مؤقت"
+          class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-sky-400/25 text-amber-300 transition"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible On-Screen Arabic Keyboard (for Touch / Mobile / No Arabic Keycaps) -->
+  <div id="virtualKeyboard" class="fixed bottom-0 inset-x-0 z-30 p-2 sm:p-3 hud-glass border-t border-sky-400/30 hidden">
+    <div class="max-w-3xl mx-auto flex flex-col gap-1.5" dir="rtl">
+      <div id="vkRow1" class="grid grid-cols-11 gap-1"></div>
+      <div id="vkRow2" class="grid grid-cols-11 gap-1"></div>
+      <div id="vkRow3" class="grid grid-cols-10 gap-1"></div>
+    </div>
+  </div>
+
+  <!-- START SCREEN OVERLAY -->
+  <div id="startOverlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="hud-glass rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center relative overflow-hidden">
+      <!-- Subtle top accent glow -->
+      <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-40 bg-sky-500/20 blur-3xl pointer-events-none"></div>
+
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-bold mb-3">
+        <span>ARABIC SPACE TYPER</span>
+        <span>•</span>
+        <span>الجيل الفضائي</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-black text-white neon-text-cyan tracking-tight mb-2">
+        حرب الكلمات الفضائية
+      </h1>
+      <p class="text-slate-300 text-sm sm:text-base max-w-md mx-auto leading-relaxed mb-6">
+        دافع عن مركبتك الفضائية عبر كتابة الكلمات العربية بسرعة ودقة لإطلاق أشعة الليزر والصواريخ الموجهة وتدمير أسطول الغزاة!
+      </p>
+
+      <!-- Difficulty Selector -->
+      <div class="mb-6">
+        <div class="text-xs text-sky-300/90 font-bold mb-2.5">اختر مستوى الصعوبة</div>
+        <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto">
+          <button data-diff="easy" class="diff-btn rounded-2xl py-2.5 px-3 bg-slate-900/80 border border-slate-700 text-slate-300 font-bold text-sm transition">
+            <div>سهل</div>
+            <div class="text-[11px] font-normal text-slate-400">سرعة هادئة</div>
+          </button>
+          <button data-diff="normal" class="diff-btn active rounded-2xl py-2.5 px-3 bg-slate-900/80 border border-slate-700 text-slate-300 font-bold text-sm transition">
+            <div>متوسط</div>
+            <div class="text-[11px] font-normal text-slate-400">تحدي متوازن</div>
+          </button>
+          <button data-diff="hard" class="diff-btn rounded-2xl py-2.5 px-3 bg-slate-900/80 border border-slate-700 text-slate-300 font-bold text-sm transition">
+            <div>صعب</div>
+            <div class="text-[11px] font-normal text-slate-400">غزو مكثف</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Quick Guide -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-right bg-slate-900/60 border border-slate-800 rounded-2xl p-3.5 mb-7 text-xs">
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold shrink-0">أ ب ت</span>
+          <div class="text-slate-300">اكتب الحرف الأول لقفل الهدف وإطلاق الليزر تلقائياً.</div>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold shrink-0">Space</span>
+          <div class="text-slate-300">أطلق نبضة <span class="text-sky-300 font-bold">EMP</span> لدفع الأعداء وتدمير الدروع.</div>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold shrink-0">Esc</span>
+          <div class="text-slate-300">إلغاء القفل عن الهدف الحالي لتغيير الأولوية.</div>
+        </div>
+      </div>
+
+      <button id="btnStartGame" class="btn-cyber w-full sm:w-auto px-10 py-3.5 rounded-2xl text-lg sm:text-xl font-black text-white cursor-pointer">
+        ابدأ المعركة الآن 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="pauseOverlay" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="hud-glass rounded-3xl max-w-sm w-full p-6 text-center">
+      <h2 class="text-2xl font-black text-white mb-2">اللعبة متوقفة مؤقتاً</h2>
+      <p class="text-slate-300 text-sm mb-6">خذ نفساً عميقاً واستعد لمواصلة الدفاع عن المجرة</p>
+      <div class="flex flex-col gap-3">
+        <button id="btnResume" class="btn-cyber py-3 rounded-xl font-bold text-white text-base">متابعة اللعب</button>
+        <button id="btnRestartFromPause" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-sm transition">إعادة البدء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameOverOverlay" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="hud-glass rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center relative overflow-hidden">
+      <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-72 h-36 bg-rose-500/20 blur-3xl pointer-events-none"></div>
+
+      <div class="inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-bold mb-2">
+        انتهت المعركة
+      </div>
+      <h2 class="text-3xl sm:text-4xl font-black text-white mb-1">تم اختراق الدفاعات!</h2>
+      <p id="gameOverSubtitle" class="text-slate-300 text-sm mb-6">أداء رائع أيها القائد، إليك تقرير المعركة:</p>
+
+      <!-- Stats Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-7">
+        <div class="bg-slate-900/75 border border-sky-500/20 rounded-2xl p-3">
+          <div class="text-xs text-slate-400 mb-1">النقاط النهائية</div>
+          <div id="finalScore" class="font-orbitron text-xl sm:text-2xl font-extrabold text-sky-400">0</div>
+        </div>
+        <div class="bg-slate-900/75 border border-amber-500/20 rounded-2xl p-3">
+          <div class="text-xs text-slate-400 mb-1">الموجة</div>
+          <div id="finalWave" class="font-orbitron text-xl sm:text-2xl font-extrabold text-amber-400">1</div>
+        </div>
+        <div class="bg-slate-900/75 border border-purple-500/20 rounded-2xl p-3">
+          <div class="text-xs text-slate-400 mb-1">السفن المدمرة</div>
+          <div id="finalKills" class="font-orbitron text-xl sm:text-2xl font-extrabold text-purple-400">0</div>
+        </div>
+        <div class="bg-slate-900/75 border border-cyan-500/20 rounded-2xl p-3">
+          <div class="text-xs text-slate-400 mb-1">سرعة الكتابة</div>
+          <div class="font-orbitron text-lg sm:text-xl font-bold text-cyan-300"><span id="finalWpm">0</span> <span class="text-xs">WPM</span></div>
+        </div>
+        <div class="bg-slate-900/75 border border-emerald-500/20 rounded-2xl p-3">
+          <div class="text-xs text-slate-400 mb-1">دقة التصويب</div>
+          <div id="finalAcc" class="font-orbitron text-lg sm:text-xl font-bold text-emerald-400">100%</div>
+        </div>
+        <div class="bg-slate-900/75 border border-rose-500/20 rounded-2xl p-3">
+          <div class="text-xs text-slate-400 mb-1">أعلى تتابع</div>
+          <div id="finalMaxCombo" class="font-orbitron text-lg sm:text-xl font-bold text-rose-400">x1</div>
+        </div>
+      </div>
+
+      <button id="btnReplay" class="btn-cyber w-full sm:w-auto px-10 py-3.5 rounded-2xl text-lg font-black text-white cursor-pointer">
+        العب مجدداً 🔄
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * ARABIC SPACE TYPER (حرب الكلمات الفضائية)
+     * Complete single-file ZType-inspired Arabic typing arcade shooter.
+     * ============================================================================
+     */
+
+    // --------------------------------------------------------------------------
+    // 1. CURATED ARABIC DICTIONARY (210+ Authentic Words Across 3 Difficulty Tiers)
+    // --------------------------------------------------------------------------
+    const ARABIC_WORDS = {
+      // Tier 1: 3-4 Letters (Fast scouts & early waves)
+      short: [
+        'قمر', 'نجم', 'شمس', 'سماء', 'فضاء', 'كوكب', 'مجرة', 'نيزك', 'شهاب', 'مدار',
+        'برق', 'رعد', 'نور', 'ظلام', 'صقر', 'نسر', 'سيف', 'درع', 'نصر', 'فوز',
+        'أمل', 'حلم', 'علم', 'فكر', 'عقل', 'قلب', 'روح', 'بحر', 'موج', 'رياح',
+        'غيم', 'مطر', 'ثلج', 'جبل', 'وادي', 'نهر', 'واحة', 'نخيل', 'زهر', 'ورد',
+        'شجر', 'طير', 'حوت', 'أسد', 'نمر', 'ذئب', 'خيل', 'فهد', 'غزال', 'صوت',
+        'صدى', 'لون', 'طيف', 'خطر', 'أمان', 'سلام', 'حرب', 'جيش', 'قائد', 'بطل',
+        'مجد', 'فخر', 'قوة', 'طاقة', 'شعاع', 'ليزر', 'درع', 'محرك', 'وقود', 'زمن',
+        'هلال', 'بدر', 'فجر', 'ليل', 'نجوم', 'أفق', 'غروب', 'شروق', 'جزيرة', 'محيط',
+        'بركان', 'زلزال', 'إعصار', 'سحابة', 'شرارة', 'وميض', 'لهب', 'جمر', 'رماد', 'حديد'
+      ],
+      // Tier 2: 5-6 Letters (Medium fighters & mid waves)
+      medium: [
+        'مركبة', 'مجرات', 'كواكب', 'نيازك', 'تلسكوب', 'مسبار', 'جاذبية', 'انفجار',
+        'سفينة', 'مقاتلة', 'مدمرة', 'حماية', 'مناورة', 'إطلاق', 'تصويب', 'مطاردة',
+        'انتصار', 'شجاعة', 'بطولة', 'عزيمة', 'إرادة', 'مغامرة', 'اكتشاف', 'مستقبل',
+        'حاسوب', 'برمجة', 'بيانات', 'إشارة', 'تردد', 'موجات', 'بلازما', 'سرعات',
+        'أبعاد', 'كونية', 'عاصفة', 'كسوف', 'خسوف', 'صاروخ', 'قذيفة', 'مدفعية',
+        'حصون', 'قلاع', 'أبراج', 'رادار', 'استطلاع', 'اختراق', 'مقاومة', 'تحليق',
+        'انطلاق', 'اصطدام', 'توازن', 'إشعاع', 'مجال', 'مغناطيس', 'كهرباء', 'طيران',
+        'فلكية', 'مدارية', 'شمسية', 'قمرية', 'نجمية', 'سحرية', 'أسطورة', 'ملحمة',
+        'تكنولوجيا', 'خوارزمية', 'ابتكار', 'إبداع', 'ذكاء', 'منظومة', 'شبكات', 'تقنيات'
+      ],
+      // Tier 3: 7+ Letters (Heavy Cruisers & Boss Dreadnoughts)
+      long: [
+        'إمبراطورية', 'مستكشفون', 'استراتيجية', 'كهرومغناطيسية', 'المستكشفون',
+        'الفضائيون', 'المقاتلات', 'المدمرات', 'الاصطدامات', 'الجاذبية',
+        'المختبرات', 'الإحداثيات', 'الديناميكية', 'الاندماجات', 'الإشعاعات',
+        'المستقبلية', 'الانتصارات', 'المقاومات', 'الأسطولية', 'المنظومات',
+        'العمليات', 'التحليلات', 'الاتصالات', 'المركبات', 'الصواريخ',
+        'المناورات', 'التحديات', 'المغامرات', 'الاكتشافات', 'الابتكارات',
+        'الحضارات', 'المعلومات', 'البرمجيات', 'الخوارزميات', 'التقنيات',
+        'الطاقات', 'القدرات', 'السرعات', 'المسافات', 'المجالات',
+        'المدارات', 'المجرات', 'الكواكب', 'النيازك', 'الشهب',
+        'التلسكوبات', 'المسبارات', 'الانفجارات', 'الترددات', 'الموجات'
+      ]
+    };
+
+    // Standard Arabic character normalization for forgiving, smooth gameplay
+    function normalizeArabicChar(ch) {
+      if (!ch) return '';
+      // Normalize Alif variants (أ إ آ ٱ) to bare Alif (ا)
+      if ('أإآٱ'.includes(ch)) return 'ا';
+      // Normalize Alif Maqsura (ى) to Ya (ي)
+      if (ch === 'ى') return 'ي';
+      return ch;
+    }
+
+    function normalizeArabicWord(word) {
+      return Array.from(word).map(normalizeArabicChar).join('');
+    }
+
+    // --------------------------------------------------------------------------
+    // 2. PROCEDURAL WEB AUDIO SYNTHESIZER (Zero External Sound Files Needed)
+    // --------------------------------------------------------------------------
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playLaser() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(920 + Math.random() * 140, now);
+        osc.frequency.exponentialRampToValueAtTime(190, now + 0.11);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      playRocket() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(680, now + 0.18);
+
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      }
+
+      playLockOn() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [660, 990].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+          gain.gain.setValueAtTime(0.11, now + idx * 0.045);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.07);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.045);
+          osc.stop(now + idx * 0.045 + 0.08);
+        });
+      }
+
+      playHit() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.06);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      }
+
+      playExplosion(isLarge = false) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const duration = isLarge ? 0.55 : 0.32;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.8);
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(isLarge ? 520 : 750, now);
+        filter.frequency.exponentialRampToValueAtTime(65, now + duration);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(isLarge ? 0.32 : 0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      playError() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.linearRampToValueAtTime(105, now + 0.12);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      }
+
+      playEmp() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.65);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.7);
+      }
+
+      playWaveClear() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.08);
+          gain.gain.setValueAtTime(0.12, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.26);
+        });
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 3. GAME STATE & CONFIGURATION
+    // --------------------------------------------------------------------------
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const sound = new SoundEngine();
+
+    const DIFFICULTY_CONFIG = {
+      easy:   { speedMult: 0.72, spawnInterval: 2.35, maxEnemies: 5, scoreMult: 0.85 },
+      normal: { speedMult: 1.0,  spawnInterval: 1.85, maxEnemies: 7, scoreMult: 1.0 },
+      hard:   { speedMult: 1.32, spawnInterval: 1.4,  maxEnemies: 9, scoreMult: 1.35 }
+    };
+
+    const state = {
+      status: 'start', // 'start' | 'playing' | 'paused' | 'gameover'
+      difficulty: 'normal',
+      width: window.innerWidth,
+      height: window.innerHeight,
+      dpr: Math.min(window.devicePixelRatio || 1, 2),
+
+      // Progression & Metrics
+      score: 0,
+      wave: 1,
+      waveKills: 0,
+      waveTargetKills: 8,
+      totalKills: 0,
+      combo: 1,
+      maxCombo: 1,
+      empCharge: 0, // 0..100
+      correctKeystrokes: 0,
+      totalKeystrokes: 0,
+      startTime: 0,
+      elapsedPlayTime: 0,
+
+      // Player Ship
+      player: {
+        x: 0,
+        y: 0,
+        angle: -Math.PI / 2,
+        targetAngle: -Math.PI / 2,
+        recoil: 0,
+        muzzleFlash: 0,
+        shieldPulse: 0
+      },
+
+      // Entities
+      enemies: [],
+      projectiles: [],
+      particles: [],
+      shockwaves: [],
+      floatingTexts: [],
+      stars: [],
+      nebulae: [],
+
+      // Targeting & Spawning
+      lockedEnemyId: null,
+      nextEnemyId: 1,
+      spawnTimer: 0,
+      waveBannerTimer: 0,
+      screenShake: 0,
+      lastFrameTime: 0
+    };
+
+    // --------------------------------------------------------------------------
+    // 4. RESPONSIVE CANVAS & BACKGROUND STARFIELD INITIALIZATION
+    // --------------------------------------------------------------------------
+    function resizeCanvas() {
+      state.width = window.innerWidth;
+      state.height = window.innerHeight;
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.floor(state.width * state.dpr);
+      canvas.height = Math.floor(state.height * state.dpr);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+      // Keep player centered near bottom (accounting for virtual keyboard if open)
+      const vk = document.getElementById('virtualKeyboard');
+      const vkHeight = vk && !vk.classList.contains('hidden') ? vk.offsetHeight : 0;
+      state.player.x = state.width * 0.5;
+      state.player.y = state.height - Math.max(76, vkHeight + 58);
+
+      if (state.stars.length === 0) {
+        initSpaceBackdrop();
+      }
+    }
+
+    function initSpaceBackdrop() {
+      state.stars = [];
+      const starCount = Math.min(180, Math.floor((state.width * state.height) / 7000));
+      for (let i = 0; i < starCount; i++) {
+        const layer = i % 3; // 0 = far, 1 = mid, 2 = near
+        state.stars.push({
+          x: Math.random() * state.width,
+          y: Math.random() * state.height,
+          radius: layer === 2 ? 1.8 : layer === 1 ? 1.2 : 0.75,
+          speed: layer === 2 ? 42 : layer === 1 ? 20 : 8,
+          alpha: 0.35 + Math.random() * 0.65,
+          twinklePhase: Math.random() * Math.PI * 2,
+          color: layer === 2 ? '#bae6fd' : layer === 1 ? '#e2e8f0' : '#94a3b8'
+        });
+      }
+
+      state.nebulae = [
+        { x: state.width * 0.22, y: state.height * 0.28, r: 260, color: 'rgba(14, 165, 233, 0.06)' },
+        { x: state.width * 0.78, y: state.height * 0.45, r: 300, color: 'rgba(168, 85, 247, 0.055)' },
+        { x: state.width * 0.5,  y: state.height * 0.75, r: 240, color: 'rgba(244, 63, 94, 0.04)' }
+      ];
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // --------------------------------------------------------------------------
+    // 5. ENEMY SPAWNING & WORD SELECTION (Unambiguous First Letter Guarantee)
+    // --------------------------------------------------------------------------
+    function pickUniqueArabicWord(tier) {
+      const pool = ARABIC_WORDS[tier] || ARABIC_WORDS.short;
+      // Collect normalized starting letters of all currently active enemies
+      const activeFirstLetters = new Set(
+        state.enemies.map(e => normalizeArabicChar(e.word[0]))
+      );
+      const activeWords = new Set(state.enemies.map(e => e.word));
+
+      // Filter candidates whose starting letter isn't already on screen
+      let candidates = pool.filter(
+        w => !activeWords.has(w) && !activeFirstLetters.has(normalizeArabicChar(w[0]))
+      );
+
+      // Fallback if all starting letters are occupied
+      if (candidates.length === 0) {
+        candidates = pool.filter(w => !activeWords.has(w));
+      }
+      if (candidates.length === 0) {
+        candidates = pool;
+      }
+
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    function spawnEnemy() {
+      const diff = DIFFICULTY_CONFIG[state.difficulty];
+      if (state.enemies.length >= diff.maxEnemies + Math.floor(state.wave * 0.4)) return;
+
+      // Determine ship class & word tier based on wave progression
+      let type = 'scout';
+      let tier = 'short';
+      const roll = Math.random();
+
+      if (state.wave >= 3 && roll > 0.78) {
+        type = 'cruiser';
+        tier = 'long';
+      } else if (state.wave >= 2 && roll > 0.42) {
+        type = 'fighter';
+        tier = 'medium';
+      }
+
+      const word = pickUniqueArabicWord(tier);
+      const normWord = normalizeArabicWord(word);
+
+      // Horizontal margin so word pill never clips off screen edges
+      const margin = Math.min(110, state.width * 0.14);
+      const x = margin + Math.random() * Math.max(60, state.width - margin * 2);
+      const y = -45;
+
+      // Base speed scales gently with wave and ship type
+      const baseSpeed =
+        type === 'cruiser' ? 23 :
+        type === 'fighter' ? 35 : 46;
+
+      const waveScale = 1 + (state.wave - 1) * 0.075;
+      const speed = baseSpeed * diff.speedMult * waveScale * (0.9 + Math.random() * 0.22);
+
+      state.enemies.push({
+        id: state.nextEnemyId++,
+        type,
+        word,
+        normWord,
+        typedIndex: 0, // How many letters confirmed hit by projectiles
+        queuedIndex: 0, // How many letters typed by player (including in-flight shots)
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 14,
+        speed,
+        radius: type === 'cruiser' ? 34 : type === 'fighter' ? 24 : 18,
+        hitFlash: 0,
+        wobblePhase: Math.random() * Math.PI * 2,
+        enginePhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // --------------------------------------------------------------------------
+    // 6. PROJECTILES, LASERS, HOMING ROCKETS & PARTICLES
+    // --------------------------------------------------------------------------
+    function fireWeaponAtEnemy(enemy, letterIndex, isFinalLetter) {
+      const px = state.player.x;
+      const py = state.player.y;
+      const angle = Math.atan2(enemy.y - py, enemy.x - px);
+
+      state.player.targetAngle = angle;
+      state.player.recoil = 7;
+      state.player.muzzleFlash = 1;
+
+      // Fire a homing micro-rocket every 3rd letter or on the finishing blow!
+      const isRocket = isFinalLetter || (letterIndex > 0 && letterIndex % 3 === 0);
+
+      if (isRocket) {
+        sound.playRocket();
+        const side = letterIndex % 2 === 0 ? 1 : -1;
+        state.projectiles.push({
+          kind: 'rocket',
+          x: px + Math.cos(angle + Math.PI / 2) * 14 * side,
+          y: py + Math.sin(angle + Math.PI / 2) * 14 * side,
+          vx: Math.cos(angle + side * 0.55) * 260,
+          vy: Math.sin(angle + side * 0.55) * 260,
+          speed: 740,
+          targetId: enemy.id,
+          isFinal: isFinalLetter,
+          trail: [],
+          life: 2.5
+        });
+      } else {
+        sound.playLaser();
+        state.projectiles.push({
+          kind: 'laser',
+          x: px + Math.cos(angle) * 22,
+          y: py + Math.sin(angle) * 22,
+          vx: Math.cos(angle) * 1150,
+          vy: Math.sin(angle) * 1150,
+          speed: 1150,
+          targetId: enemy.id,
+          isFinal: isFinalLetter,
+          life: 1.5
+        });
+      }
+    }
+
+    function spawnExplosion(x, y, primaryColor, isLarge = false) {
+      const count = isLarge ? 46 : 24;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (isLarge ? 90 : 60) + Math.random() * (isLarge ? 260 : 180);
+        const colors = [primaryColor, '#fbbf24', '#38bdf8', '#ffffff'];
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: (isLarge ? 3.5 : 2.5) + Math.random() * 3,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          decay: 1.2 + Math.random() * 1.1
+        });
+      }
+
+      state.shockwaves.push({
+        x,
+        y,
+        radius: 8,
+        maxRadius: isLarge ? 125 : 72,
+        color: primaryColor,
+        alpha: 0.9
+      });
+
+      state.screenShake = Math.min(18, state.screenShake + (isLarge ? 12 : 6));
+    }
+
+    function spawnHitSparks(x, y, color = '#38bdf8') {
+      for (let i = 0; i < 8; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 50 + Math.random() * 130;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 2 + Math.random() * 2,
+          color,
+          alpha: 1,
+          decay: 2.5 + Math.random()
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color = '#fbbf24') {
+      state.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        alpha: 1,
+        vy: -42
+      });
+    }
+
+    // --------------------------------------------------------------------------
+    // 7. EMP NOVA BLAST (Special Area Ability)
+    // --------------------------------------------------------------------------
+    function triggerEmpNova() {
+      if (state.status !== 'playing' || state.empCharge < 100) return;
+
+      state.empCharge = 0;
+      sound.playEmp();
+      state.screenShake = 14;
+      state.player.shieldPulse = 1;
+
+      state.shockwaves.push({
+        x: state.player.x,
+        y: state.player.y,
+        radius: 20,
+        maxRadius: Math.max(state.width, state.height) * 0.85,
+        color: '#38bdf8',
+        alpha: 1
+      });
+
+      // Push all active enemies upward and advance up to 2 letters on each
+      const survivors = [];
+      for (const enemy of state.enemies) {
+        enemy.y = Math.max(30, enemy.y - 145);
+        enemy.hitFlash = 1;
+        spawnHitSparks(enemy.x, enemy.y, '#38bdf8');
+
+        const advance = Math.min(2, enemy.word.length - enemy.queuedIndex);
+        enemy.queuedIndex += advance;
+        enemy.typedIndex = Math.max(enemy.typedIndex, enemy.queuedIndex);
+
+        if (enemy.typedIndex >= enemy.word.length) {
+          destroyEnemy(enemy, true);
+        } else {
+          survivors.push(enemy);
+        }
+      }
+      state.enemies = survivors;
+      updateHud();
+    }
+
+    function destroyEnemy(enemy, viaEmp = false) {
+      const isLarge = enemy.type === 'cruiser';
+      const color =
+        enemy.type === 'cruiser' ? '#a855f7' :
+        enemy.type === 'fighter' ? '#f43f5e' : '#fb923c';
+
+      sound.playExplosion(isLarge);
+      spawnExplosion(enemy.x, enemy.y, color, isLarge);
+
+      const diffMult = DIFFICULTY_CONFIG[state.difficulty].scoreMult;
+      const basePts = enemy.word.length * 25 * (isLarge ? 2 : 1);
+      const earned = Math.round(basePts * state.combo * diffMult);
+
+      state.score += earned;
+      state.totalKills += 1;
+      state.waveKills += 1;
+
+      if (!viaEmp) {
+        state.empCharge = Math.min(100, state.empCharge + (isLarge ? 28 : 16));
+      }
+
+      addFloatingText(enemy.x, enemy.y - 16, `+${earned}`, '#fbbf24');
+
+      if (state.lockedEnemyId === enemy.id) {
+        state.lockedEnemyId = null;
+      }
+
+      // Check Wave Advancement
+      if (state.waveKills >= state.waveTargetKills) {
+        state.wave += 1;
+        state.waveKills = 0;
+        state.waveTargetKills = Math.round(8 + state.wave * 2.5);
+        state.waveBannerTimer = 2.4;
+        sound.playWaveClear();
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 8. KEYBOARD INPUT & TARGET LOCK-ON LOGIC
+    // --------------------------------------------------------------------------
+    function handleCharacterInput(rawChar) {
+      if (state.status !== 'playing') return;
+
+      const normInput = normalizeArabicChar(rawChar);
+      // Only process Arabic letters (Unicode range \u0621-\u064A)
+      if (!/^[\u0621-\u064A]$/.test(normInput)) return;
+
+      state.totalKeystrokes += 1;
+
+      // 1. If we already have a locked-on target, validate against its next queued letter
+      let target = state.enemies.find(e => e.id === state.lockedEnemyId);
+
+      // 2. If no target is locked, search for the closest enemy whose first letter matches
+      if (!target) {
+        let bestCandidate = null;
+        let maxY = -Infinity; // Closest to player at bottom has highest Y
+
+        for (const enemy of state.enemies) {
+          if (enemy.queuedIndex === 0 && enemy.normWord[0] === normInput) {
+            if (enemy.y > maxY) {
+              maxY = enemy.y;
+              bestCandidate = enemy;
+            }
+          }
+        }
+
+        if (bestCandidate) {
+          target = bestCandidate;
+          state.lockedEnemyId = target.id;
+          sound.playLockOn();
+        }
+      }
+
+      // 3. Check if input matches the locked target's next expected letter
+      if (target && target.queuedIndex < target.word.length) {
+        const expectedNorm = target.normWord[target.queuedIndex];
+        if (normInput === expectedNorm) {
+          state.correctKeystrokes += 1;
+          const firedIndex = target.queuedIndex;
+          target.queuedIndex += 1;
+
+          // Build combo & EMP charge
+          state.combo = Math.min(25, state.combo + 1);
+          state.maxCombo = Math.max(state.maxCombo, state.combo);
+          state.empCharge = Math.min(100, state.empCharge + 2.5);
+
+          const isFinalLetter = target.queuedIndex >= target.word.length;
+          fireWeaponAtEnemy(target, firedIndex, isFinalLetter);
+          updateHud();
+          return;
+        }
+      }
+
+      // 4. Wrong key pressed -> reset combo & give subtle visual/audio feedback
+      state.combo = 1;
+      sound.playError();
+      const helper = document.getElementById('targetHelperBox');
+      helper.classList.remove('shake-error');
+      void helper.offsetWidth; // trigger reflow
+      helper.classList.add('shake-error');
+      updateHud();
+    }
+
+    function cancelTargetLock() {
+      if (state.lockedEnemyId !== null) {
+        state.lockedEnemyId = null;
+        sound.playHit();
+        updateHud();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (state.status === 'playing') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cancelTargetLock();
+          return;
+        }
+        if (e.code === 'Space' || e.key === ' ') {
+          e.preventDefault();
+          triggerEmpNova();
+          return;
+        }
+        if (e.key.length === 1) {
+          handleCharacterInput(e.key);
+        }
+      }
+    });
+
+    // --------------------------------------------------------------------------
+    // 9. MAIN SIMULATION UPDATE LOOP
+    // --------------------------------------------------------------------------
+    function updateGame(dt) {
+      // Animate parallax stars in all states
+      for (const star of state.stars) {
+        star.y += star.speed * dt * (state.status === 'playing' ? 1 : 0.35);
+        star.twinklePhase += dt * 2.5;
+        if (star.y > state.height) {
+          star.y = -4;
+          star.x = Math.random() * state.width;
+        }
+      }
+
+      if (state.status !== 'playing') return;
+
+      state.elapsedPlayTime += dt;
+      if (state.waveBannerTimer > 0) state.waveBannerTimer -= dt;
+      if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 32);
+
+      // Player ship smooth rotation & recoil recovery
+      const lockedEnemy = state.enemies.find(e => e.id === state.lockedEnemyId);
+      if (lockedEnemy) {
+        state.player.targetAngle = Math.atan2(
+          lockedEnemy.y - state.player.y,
+          lockedEnemy.x - state.player.x
+        );
+      } else {
+        state.player.targetAngle = -Math.PI / 2;
+      }
+
+      // Shortest angular interpolation
+      let angleDiff = state.player.targetAngle - state.player.angle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+      state.player.angle += angleDiff * Math.min(1, dt * 16);
+
+      state.player.recoil = Math.max(0, state.player.recoil - dt * 35);
+      state.player.muzzleFlash = Math.max(0, state.player.muzzleFlash - dt * 14);
+      state.player.shieldPulse = Math.max(0, state.player.shieldPulse - dt * 2.2);
+
+      // Enemy Spawner
+      const diff = DIFFICULTY_CONFIG[state.difficulty];
+      const dynamicInterval = Math.max(0.75, diff.spawnInterval - (state.wave - 1) * 0.08);
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0 || state.enemies.length === 0) {
+        spawnEnemy();
+        state.spawnTimer = dynamicInterval;
+      }
+
+      // Update Enemies
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const enemy = state.enemies[i];
+        enemy.wobblePhase += dt * 2.4;
+        enemy.enginePhase += dt * 14;
+        enemy.hitFlash = Math.max(0, enemy.hitFlash - dt * 6);
+
+        // Gently steer toward player X while descending
+        const dxToPlayer = state.player.x - enemy.x;
+        const dyToPlayer = state.player.y - enemy.y;
+        const distToPlayer = Math.hypot(dxToPlayer, dyToPlayer) || 1;
+
+        enemy.x += (dxToPlayer / distToPlayer) * enemy.speed * 0.28 * dt + Math.sin(enemy.wobblePhase) * 14 * dt;
+        enemy.y += (dyToPlayer / distToPlayer) * enemy.speed * dt;
+
+        // Keep word badge horizontally inside viewport
+        const pad = 75;
+        enemy.x = Math.max(pad, Math.min(state.width - pad, enemy.x));
+
+        // Check collision with player ship -> Game Over
+        if (distToPlayer < enemy.radius + 26) {
+          spawnExplosion(state.player.x, state.player.y, '#38bdf8', true);
+          sound.playExplosion(true);
+          triggerGameOver();
+          return;
+        }
+      }
+
+      // Update Projectiles (Lasers & Homing Rockets)
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        p.life -= dt;
+        const target = state.enemies.find(e => e.id === p.targetId);
+
+        if (!target || p.life <= 0) {
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+
+        const dx = target.x - p.x;
+        const dy = target.y - p.y;
+        const dist = Math.hypot(dx, dy) || 1;
+
+        if (p.kind === 'rocket') {
+          // Homing steering curve
+          const desiredVx = (dx / dist) * p.speed;
+          const desiredVy = (dy / dist) * p.speed;
+          p.vx += (desiredVx - p.vx) * Math.min(1, dt * 11);
+          p.vy += (desiredVy - p.vy) * Math.min(1, dt * 11);
+          p.trail.push({ x: p.x, y: p.y, alpha: 0.9 });
+          if (p.trail.length > 12) p.trail.shift();
+        } else {
+          p.vx = (dx / dist) * p.speed;
+          p.vy = (dy / dist) * p.speed;
+        }
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // Impact check
+        if (dist <= target.radius + 14) {
+          target.typedIndex = Math.min(target.word.length, target.typedIndex + 1);
+          target.hitFlash = 1;
+
+          // Knock enemy slightly backward away from player
+          const pushDist = p.kind === 'rocket' ? 18 : 9;
+          target.y = Math.max(-20, target.y - pushDist);
+
+          if (p.kind === 'rocket') {
+            spawnExplosion(p.x, p.y, '#fb923c', false);
+            sound.playExplosion(false);
+          } else {
+            spawnHitSparks(p.x, p.y, '#38bdf8');
+            sound.playHit();
+          }
+
+          state.projectiles.splice(i, 1);
+
+          // Destroy enemy once all letters have been hit!
+          if (target.typedIndex >= target.word.length) {
+            const idx = state.enemies.indexOf(target);
+            if (idx !== -1) {
+              state.enemies.splice(idx, 1);
+              destroyEnemy(target, false);
+            }
+          }
+          updateHud();
+        }
+      }
+
+      // Update Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.96;
+        pt.vy *= 0.96;
+        pt.alpha -= pt.decay * dt;
+        if (pt.alpha <= 0) state.particles.splice(i, 1);
+      }
+
+      // Update Shockwaves
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.radius += (sw.maxRadius - sw.radius) * Math.min(1, dt * 6.5) + 90 * dt;
+        sw.alpha -= dt * 1.65;
+        if (sw.alpha <= 0) state.shockwaves.splice(i, 1);
+      }
+
+      // Update Floating Score Popups
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.alpha -= dt * 1.15;
+        if (ft.alpha <= 0) state.floatingTexts.splice(i, 1);
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 10. CANVAS RENDERING (Ships, RTL Arabic Ligature Badges, Lasers & FX)
+    // --------------------------------------------------------------------------
+    function renderGame() {
+      ctx.save();
+
+      // Apply subtle camera shake
+      if (state.screenShake > 0.2) {
+        const sx = (Math.random() - 0.5) * state.screenShake;
+        const sy = (Math.random() - 0.5) * state.screenShake;
+        ctx.translate(sx, sy);
+      }
+
+      // Deep space background
+      ctx.fillStyle = '#04060f';
+      ctx.fillRect(0, 0, state.width, state.height);
+
+      // Soft ambient nebulae
+      for (const neb of state.nebulae) {
+        const grad = ctx.createRadialGradient(neb.x, neb.y, 10, neb.x, neb.y, neb.r);
+        grad.addColorStop(0, neb.color);
+        grad.addColorStop(1, 'rgba(4, 6, 15, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, state.width, state.height);
+      }
+
+      // Faint tactical radar grid lines
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.035)';
+      ctx.lineWidth = 1;
+      const gridStep = 72;
+      for (let gx = 0; gx < state.width; gx += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, state.height);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy < state.height; gy += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(state.width, gy);
+        ctx.stroke();
+      }
+
+      // Parallax Stars
+      for (const star of state.stars) {
+        const twinkle = 0.72 + 0.28 * Math.sin(star.twinklePhase);
+        ctx.globalAlpha = star.alpha * twinkle;
+        ctx.fillStyle = star.color;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Shockwaves
+      for (const sw of state.shockwaves) {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = Math.max(0, sw.alpha);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Targeting Sightline from Player to Locked Enemy
+      const lockedEnemy = state.enemies.find(e => e.id === state.lockedEnemyId);
+      if (lockedEnemy && state.status === 'playing') {
+        ctx.save();
+        const grad = ctx.createLinearGradient(
+          state.player.x, state.player.y,
+          lockedEnemy.x, lockedEnemy.y
+        );
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+        grad.addColorStop(1, 'rgba(251, 191, 36, 0.18)');
+        ctx.strokeStyle = grad;
+        ctx.setLineDash([7, 7]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(state.player.x, state.player.y);
+        ctx.lineTo(lockedEnemy.x, lockedEnemy.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw Enemies (Ships first, then Arabic word badges on top so text is never occluded)
+      for (const enemy of state.enemies) {
+        drawEnemyShip(enemy, enemy.id === state.lockedEnemyId);
+      }
+
+      // Draw Projectiles
+      for (const p of state.projectiles) {
+        drawProjectile(p);
+      }
+
+      // Draw Player Starfighter
+      drawPlayerShip();
+
+      // Draw Particles
+      for (const pt of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.alpha);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw Enemy Arabic Word Badges (Top Layer for Crystal-Clear Readability)
+      // Draw non-locked badges first, and the locked target badge last so it's always on top
+      for (const enemy of state.enemies) {
+        if (enemy.id !== state.lockedEnemyId) {
+          drawEnemyWordBadge(enemy, false);
+        }
+      }
+      if (lockedEnemy) {
+        drawEnemyWordBadge(lockedEnemy, true);
+      }
+
+      // Floating Score Texts
+      for (const ft of state.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = '800 18px Orbitron, Cairo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.shadowColor = ft.color;
+        ctx.shadowBlur = 10;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      // Wave Transition Banner
+      if (state.waveBannerTimer > 0 && state.status === 'playing') {
+        ctx.save();
+        const alpha = Math.min(1, state.waveBannerTimer * 1.4);
+        ctx.globalAlpha = alpha;
+        ctx.font = '900 34px Cairo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fbbf24';
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.75)';
+        ctx.shadowBlur = 20;
+        ctx.fillText(`الموجة ${state.wave}`, state.width * 0.5, state.height * 0.34);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawPlayerShip() {
+      const { x, y, angle, recoil, muzzleFlash, shieldPulse } = state.player;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Subtle defensive perimeter ring
+      ctx.strokeStyle = shieldPulse > 0
+        ? `rgba(56, 189, 248, ${0.25 + shieldPulse * 0.6})`
+        : 'rgba(56, 189, 248, 0.14)';
+      ctx.lineWidth = shieldPulse > 0 ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38 + shieldPulse * 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rotate ship toward aim angle (ship nose points along +X in local space)
+      ctx.rotate(angle);
+      ctx.translate(-recoil, 0);
+
+      // Twin Engine Thruster Flames
+      const flameLen = 18 + Math.random() * 10;
+      const flameGrad = ctx.createLinearGradient(-16, 0, -16 - flameLen, 0);
+      flameGrad.addColorStop(0, '#38bdf8');
+      flameGrad.addColorStop(0.5, '#3b82f6');
+      flameGrad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+      ctx.fillStyle = flameGrad;
+      ctx.beginPath();
+      ctx.moveTo(-14, -9);
+      ctx.lineTo(-14 - flameLen, -5);
+      ctx.lineTo(-14, -1);
+      ctx.moveTo(-14, 1);
+      ctx.lineTo(-14 - flameLen, 5);
+      ctx.lineTo(-14, 9);
+      ctx.fill();
+
+      // Swept Starfighter Wings
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(26, 0);
+      ctx.lineTo(-10, -24);
+      ctx.lineTo(-18, -16);
+      ctx.lineTo(-12, 0);
+      ctx.lineTo(-18, 16);
+      ctx.lineTo(-10, 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner Fuselage Hull
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(28, 0);
+      ctx.lineTo(-6, -10);
+      ctx.lineTo(-14, 0);
+      ctx.lineTo(-6, 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing Cyan Cockpit Canopy
+      ctx.fillStyle = '#0ea5e9';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.ellipse(4, 0, 9, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Muzzle Flash
+      if (muzzleFlash > 0) {
+        ctx.fillStyle = `rgba(125, 211, 252, ${muzzleFlash})`;
+        ctx.beginPath();
+        ctx.arc(31, 0, 9 * muzzleFlash, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawEnemyShip(enemy, isLocked) {
+      const { x, y, type, radius, hitFlash, enginePhase } = enemy;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Animated Targeting Reticle if Locked On
+      if (isLocked) {
+        const rot = performance.now() * 0.003;
+        ctx.save();
+        ctx.rotate(rot);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 12;
+        const r = radius + 12;
+        for (let k = 0; k < 4; k++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.arc(0, 0, r, -0.35, 0.35);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Enemy Thruster Glow (top of ship since descending)
+      const pulse = 0.7 + 0.3 * Math.sin(enginePhase);
+      ctx.fillStyle = type === 'cruiser'
+        ? `rgba(168, 85, 247, ${0.55 * pulse})`
+        : `rgba(244, 63, 94, ${0.55 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(0, -radius * 0.75, radius * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hull Color (flashes white on projectile impact)
+      if (hitFlash > 0.2) {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#38bdf8';
+      } else if (type === 'cruiser') {
+        ctx.fillStyle = '#3b0764';
+        ctx.strokeStyle = '#c084fc';
+      } else if (type === 'fighter') {
+        ctx.fillStyle = '#4c0519';
+        ctx.strokeStyle = '#fb7185';
+      } else {
+        ctx.fillStyle = '#431407';
+        ctx.strokeStyle = '#fb923c';
+      }
+
+      ctx.lineWidth = 2;
+
+      if (type === 'cruiser') {
+        // Heavy Hexagon Dreadnought
+        ctx.beginPath();
+        ctx.moveTo(0, radius);
+        ctx.lineTo(radius * 0.95, radius * 0.35);
+        ctx.lineTo(radius * 0.85, -radius * 0.75);
+        ctx.lineTo(0, -radius * 0.95);
+        ctx.lineTo(-radius * 0.85, -radius * 0.75);
+        ctx.lineTo(-radius * 0.95, radius * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing Reactor Core
+        ctx.fillStyle = '#e879f9';
+        ctx.beginPath();
+        ctx.arc(0, 0, 9, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === 'fighter') {
+        // Twin-Prong Interceptor
+        ctx.beginPath();
+        ctx.moveTo(0, radius);
+        ctx.lineTo(radius * 0.95, -radius * 0.4);
+        ctx.lineTo(radius * 0.35, -radius * 0.85);
+        ctx.lineTo(0, -radius * 0.45);
+        ctx.lineTo(-radius * 0.35, -radius * 0.85);
+        ctx.lineTo(-radius * 0.95, -radius * 0.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Agile Dart Scout
+        ctx.beginPath();
+        ctx.moveTo(0, radius);
+        ctx.lineTo(radius * 0.85, -radius * 0.75);
+        ctx.lineTo(0, -radius * 0.4);
+        ctx.lineTo(-radius * 0.85, -radius * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Renders the enemy's Arabic word pill badge while preserving 100% natural
+     * Arabic cursive letter shaping (ligatures) using right-to-left canvas clipping.
+     */
+    function drawEnemyWordBadge(enemy, isLocked) {
+      const { x, y, radius, word, typedIndex } = enemy;
+      ctx.save();
+
+      ctx.font = '700 20px Cairo, sans-serif';
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const fullWidth = ctx.measureText(word).width;
+      const padX = 14;
+      const boxW = Math.max(54, fullWidth + padX * 2);
+      const boxH = 34;
+      const boxX = x - boxW / 2;
+      const boxY = y - radius - boxH - 10;
+
+      // Badge Background Pill
+      ctx.fillStyle = isLocked ? 'rgba(15, 23, 42, 0.95)' : 'rgba(9, 13, 28, 0.86)';
+      ctx.strokeStyle = isLocked ? '#fbbf24' : 'rgba(148, 163, 184, 0.4)';
+      ctx.lineWidth = isLocked ? 2 : 1.2;
+
+      if (isLocked) {
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.45)';
+        ctx.shadowBlur = 12;
+      }
+
+      roundRectPath(ctx, boxX, boxY, boxW, boxH, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      const textCenterY = boxY + boxH / 2 + 1;
+
+      // 1. Draw the full untyped word in crisp white (keeps all Arabic ligatures intact)
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(word, x, textCenterY);
+
+      // 2. Highlight already-typed prefix from the RIGHT edge leftward using clipping
+      if (typedIndex > 0) {
+        const remainingSuffix = word.slice(typedIndex);
+        const remainingWidth = ctx.measureText(remainingSuffix).width;
+        const typedWidth = Math.max(0, fullWidth - remainingWidth);
+        const textRightEdge = x + fullWidth / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(textRightEdge - typedWidth - 2, boxY, typedWidth + 4, boxH);
+        ctx.clip();
+
+        ctx.fillStyle = isLocked ? '#fbbf24' : '#38bdf8';
+        ctx.fillText(word, x, textCenterY);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawProjectile(p) {
+      ctx.save();
+      if (p.kind === 'rocket') {
+        // Smoke / Spark Trail
+        for (let i = 0; i < p.trail.length; i++) {
+          const t = p.trail[i];
+          const ratio = (i + 1) / p.trail.length;
+          ctx.fillStyle = `rgba(251, 146, 60, ${ratio * 0.55})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, 2 + ratio * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const ang = Math.atan2(p.vy, p.vx);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#fbbf24';
+        ctx.shadowColor = '#f97316';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(9, 0);
+        ctx.lineTo(-6, -4);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-6, 4);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Plasma Laser Bolt
+        const ang = Math.atan2(p.vy, p.vx);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(10, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, 0);
+        ctx.lineTo(8, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function roundRectPath(context, x, y, w, h, r) {
+      context.beginPath();
+      context.moveTo(x + r, y);
+      context.lineTo(x + w - r, y);
+      context.quadraticCurveTo(x + w, y, x + w, y + r);
+      context.lineTo(x + w, y + h - r);
+      context.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      context.lineTo(x + r, y + h);
+      context.quadraticCurveTo(x, y + h, x, y + h - r);
+      context.lineTo(x, y + r);
+      context.quadraticCurveTo(x, y, x + r, y);
+      context.closePath();
+    }
+
+    // --------------------------------------------------------------------------
+    // 11. HUD, VIRTUAL KEYBOARD & SCREEN TRANSITIONS
+    // --------------------------------------------------------------------------
+    function computeMetrics() {
+      const minutes = Math.max(0.05, state.elapsedPlayTime / 60);
+      // Standard 5 keystrokes per word
+      const wpm = Math.round((state.correctKeystrokes / 5) / minutes);
+      const accuracy = state.totalKeystrokes === 0
+        ? 100
+        : Math.round((state.correctKeystrokes / state.totalKeystrokes) * 100);
+      return { wpm, accuracy };
+    }
+
+    function updateHud() {
+      document.getElementById('hudScore').textContent = state.score.toLocaleString('en-US');
+      document.getElementById('hudWave').textContent = state.wave;
+      document.getElementById('hudCombo').textContent = `x${state.combo}`;
+
+      const { wpm, accuracy } = computeMetrics();
+      document.getElementById('hudWpm').textContent = wpm;
+      document.getElementById('hudAcc').textContent = `${accuracy}%`;
+
+      // EMP Bar
+      const empPct = Math.floor(state.empCharge);
+      document.getElementById('hudEmpPct').textContent = `${empPct}%`;
+      document.getElementById('empFillBar').style.width = `${empPct}%`;
+      const btnEmp = document.getElementById('btnEmp');
+      if (empPct >= 100) {
+        btnEmp.disabled = false;
+        btnEmp.classList.add('emp-ready');
+      } else {
+        btnEmp.disabled = true;
+        btnEmp.classList.remove('emp-ready');
+      }
+
+      // Target lock & Next required letter helper
+      const lockedEnemy = state.enemies.find(e => e.id === state.lockedEnemyId);
+      const wordEl = document.getElementById('hudTargetWord');
+      const nextCharEl = document.getElementById('hudNextChar');
+      const unlockBtn = document.getElementById('btnUnlockTarget');
+
+      let nextCharHint = '';
+
+      if (lockedEnemy && lockedEnemy.queuedIndex < lockedEnemy.word.length) {
+        wordEl.textContent = lockedEnemy.word;
+        nextCharHint = lockedEnemy.word[lockedEnemy.queuedIndex];
+        nextCharEl.textContent = nextCharHint;
+        unlockBtn.classList.remove('hidden');
+      } else {
+        wordEl.textContent = 'اكتب أول حرف لقفل هدف';
+        // Show closest enemy's first letter as a helpful hint
+        const closest = [...state.enemies].sort((a, b) => b.y - a.y)[0];
+        if (closest) {
+          nextCharHint = closest.word[0];
+          nextCharEl.textContent = nextCharHint;
+        } else {
+          nextCharEl.textContent = '؟';
+        }
+        unlockBtn.classList.add('hidden');
+      }
+
+      highlightVirtualKey(nextCharHint);
+    }
+
+    // Build On-Screen Arabic Keyboard
+    const VK_ROWS = [
+      ['ض', 'ص', 'ث', 'ق', 'ف', 'غ', 'ع', 'ه', 'خ', 'ح', 'ج'],
+      ['ش', 'س', 'ي', 'ب', 'ل', 'ا', 'ت', 'ن', 'م', 'ك', 'ط'],
+      ['ئ', 'ء', 'ؤ', 'ر', 'ى', 'ة', 'و', 'ز', 'ظ', 'د']
+    ];
+
+    function buildVirtualKeyboard() {
+      VK_ROWS.forEach((rowChars, rIdx) => {
+        const container = document.getElementById(`vkRow${rIdx + 1}`);
+        container.innerHTML = '';
+        rowChars.forEach(ch => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = ch;
+          btn.dataset.char = normalizeArabicChar(ch);
+          btn.className = 'vk-key py-2.5 sm:py-3 text-base sm:text-lg';
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handleCharacterInput(ch);
+          });
+          container.appendChild(btn);
+        });
+      });
+    }
+
+    function highlightVirtualKey(nextChar) {
+      const norm = normalizeArabicChar(nextChar);
+      document.querySelectorAll('.vk-key').forEach(btn => {
+        if (norm && btn.dataset.char === norm) {
+          btn.classList.add('next-hint');
+        } else {
+          btn.classList.remove('next-hint');
+        }
+      });
+    }
+
+    function startNewGame() {
+      sound.init();
+      state.status = 'playing';
+      state.score = 0;
+      state.wave = 1;
+      state.waveKills = 0;
+      state.waveTargetKills = 8;
+      state.totalKills = 0;
+      state.combo = 1;
+      state.maxCombo = 1;
+      state.empCharge = 35; // Start with 35% EMP charge
+      state.correctKeystrokes = 0;
+      state.totalKeystrokes = 0;
+      state.elapsedPlayTime = 0;
+
+      state.enemies = [];
+      state.projectiles = [];
+      state.particles = [];
+      state.shockwaves = [];
+      state.floatingTexts = [];
+      state.lockedEnemyId = null;
+      state.spawnTimer = 0.25;
+      state.waveBannerTimer = 2.0;
+
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('pauseOverlay').classList.add('hidden');
+      document.getElementById('pauseOverlay').classList.remove('flex');
+      document.getElementById('gameOverOverlay').classList.add('hidden');
+      document.getElementById('gameOverOverlay').classList.remove('flex');
+      document.getElementById('hudTop').classList.remove('hidden');
+
+      resizeCanvas();
+      spawnEnemy();
+      updateHud();
+    }
+
+    function triggerGameOver() {
+      state.status = 'gameover';
+      const { wpm, accuracy } = computeMetrics();
+
+      document.getElementById('finalScore').textContent = state.score.toLocaleString('en-US');
+      document.getElementById('finalWave').textContent = state.wave;
+      document.getElementById('finalKills').textContent = state.totalKills;
+      document.getElementById('finalWpm').textContent = wpm;
+      document.getElementById('finalAcc').textContent = `${accuracy}%`;
+      document.getElementById('finalMaxCombo').textContent = `x${state.maxCombo}`;
+
+      const over = document.getElementById('gameOverOverlay');
+      over.classList.remove('hidden');
+      over.classList.add('flex');
+    }
+
+    // --------------------------------------------------------------------------
+    // 12. UI EVENT LISTENERS
+    // --------------------------------------------------------------------------
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.difficulty = btn.dataset.diff;
+      });
+    });
+
+    document.getElementById('btnStartGame').addEventListener('click', startNewGame);
+    document.getElementById('btnReplay').addEventListener('click', startNewGame);
+    document.getElementById('btnRestartFromPause').addEventListener('click', startNewGame);
+
+    document.getElementById('btnUnlockTarget').addEventListener('click', cancelTargetLock);
+    document.getElementById('btnEmp').addEventListener('click', triggerEmpNova);
+
+    document.getElementById('btnMute').addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      document.getElementById('iconSoundOn').classList.toggle('hidden', muted);
+      document.getElementById('iconSoundOff').classList.toggle('hidden', !muted);
+    });
+
+    document.getElementById('btnToggleKeyboard').addEventListener('click', () => {
+      const vk = document.getElementById('virtualKeyboard');
+      vk.classList.toggle('hidden');
+      resizeCanvas();
+    });
+
+    document.getElementById('btnPause').addEventListener('click', () => {
+      if (state.status === 'playing') {
+        state.status = 'paused';
+        const p = document.getElementById('pauseOverlay');
+        p.classList.remove('hidden');
+        p.classList.add('flex');
+      }
+    });
+
+    document.getElementById('btnResume').addEventListener('click', () => {
+      if (state.status === 'paused') {
+        state.status = 'playing';
+        state.lastFrameTime = performance.now();
+        const p = document.getElementById('pauseOverlay');
+        p.classList.add('hidden');
+        p.classList.remove('flex');
+      }
+    });
+
+    // Periodic HUD WPM refresh
+    setInterval(() => {
+      if (state.status === 'playing') {
+        const { wpm } = computeMetrics();
+        document.getElementById('hudWpm').textContent = wpm;
+      }
+    }, 600);
+
+    // --------------------------------------------------------------------------
+    // 13. MAIN ANIMATION LOOP
+    // --------------------------------------------------------------------------
+    function gameLoop(timestamp) {
+      if (!state.lastFrameTime) state.lastFrameTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - state.lastFrameTime) / 1000);
+      state.lastFrameTime = timestamp;
+
+      updateGame(dt);
+      renderGame();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      buildVirtualKeyboard();
+      resizeCanvas();
+      // Auto-show on-screen Arabic keyboard on touch devices
+      if ('ontouchstart' in window && window.innerWidth < 820) {
+        document.getElementById('virtualKeyboard').classList.remove('hidden');
+        resizeCanvas();
+      }
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
